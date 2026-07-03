@@ -1,273 +1,496 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-void main() => runApp(const KairosApp());
-
-class Sessao {
-  final String categoria;
-  final int duracaoSegundos;
-  final DateTime inicio;
-  Sessao({required this.categoria, required this.duracaoSegundos, required this.inicio});
-  Map<String, dynamic> toJson() => {'categoria': categoria, 'duracaoSegundos': duracaoSegundos, 'inicio': inicio.toIso8601String()};
-  factory Sessao.fromJson(Map<String, dynamic> json) => Sessao(categoria: json['categoria'] as String, duracaoSegundos: json['duracaoSegundos'] as int, inicio: DateTime.parse(json['inicio'] as String));
+void main() {
+  runApp(const KairosApp());
 }
-
-const Map<String, List<String>> _frases = {
-  'Cuida com Deus': [
-    '"Buscai primeiro o reino de Deus, e tudo mais vos sera acrescentado." - Mt 6:33',
-    '"Orai sem cessar." - 1 Ts 5:17',
-    '"Ensina-nos a contar os nossos dias." - Sl 90:12',
-    '"O Senhor e o meu pastor e nada me faltara." - Sl 23:1',
-    '"A oracao do justo e poderosa e eficaz." - Tg 5:16',
-  ],
-  'Esporte / Saude': [
-    '"Nao sabeis que o vosso corpo e templo do Espirito Santo?" - 1 Co 6:19',
-    '"A disciplina do corpo liberta a mente." - Epicteto',
-    '"O homem que cuida da sua saude cuida da sua missao." - Seneca',
-    '"Cada treino e uma vitoria silenciosa."',
-    '"Eu castigo o meu corpo e o reduzo a servidao." - 1 Co 9:27',
-  ],
-  'Agencia / Negocios': [
-    '"Ves um homem habil no seu trabalho? Ele estara diante de reis." - Pv 22:29',
-    '"Nao sao as coisas que nos perturbam, mas a opiniao sobre elas." - Epicteto',
-    '"Apressa-te a viver bem." - Seneca',
-    '"Faca tudo como para o Senhor." - Cl 3:23',
-    '"O trabalho excelente e uma forma de oracao." - Sao Columbano',
-  ],
-  'Organizacao da Casa': [
-    '"A ordem externa reflete a ordem interior da alma." - Thomas de Kempis',
-    '"A cada tarefa feita com amor, corresponde uma grande graca." - Santa Teresinha',
-    '"Nao desprezeis os pequenos comecos." - Zc 4:10',
-    '"O ambiente que organizas e o palco onde tua familia floresce."',
-  ],
-  'Desenvolvimento Pessoal': [
-    '"Cada repeticao neural constroi quem voce sera amanha."',
-    '"Tornai-vos transformados pela renovacao do entendimento." - Rm 12:2',
-    '"Nao podes controlar o vento, mas podes ajustar as velas." - Epicteto',
-    '"A mente que se governa e o verdadeiro refugio." - Marco Aurelio',
-  ],
-  'Lazer Verdadeiro': [
-    '"Venham a mim todos os cansados e eu vos darei descanso." - Mt 11:28',
-    '"A mente que nao descansa se torna sua propria inimiga." - Seneca',
-    '"Ha um tempo para tudo debaixo do sol." - Ec 3:1',
-    '"O ocio bem usado e o exercicio da alma." - Santo Agostinho',
-  ],
-};
-
-const List<String> _frasesNeuro = [
-  'Pequenas repeticoes criam grandes automatismos.',
-  'Seu cerebro associou esforco a uma recompensa virtuosa.',
-  'A atencao e um musculo - voce acabou de treina-lo.',
-  'Gatilho, rotina, recompensa: voce esta programando sua melhor versao.',
-  'Cada vez que resiste a distracao, fortalece o cortex pre-frontal.',
-  'A pausa nao e perda - e consolidacao do aprendizado.',
-];
 
 class KairosApp extends StatelessWidget {
   const KairosApp({super.key});
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Kairos', debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB8860B)), fontFamily: 'Georgia', useMaterial3: true),
-    home: const TelaPrincipal(),
-  );
-}
-
-class TelaPrincipal extends StatefulWidget {
-  const TelaPrincipal({super.key});
-  @override
-  State<TelaPrincipal> createState() => _TelaPrincipalState();
-}
-
-class _TelaPrincipalState extends State<TelaPrincipal> {
-  int _tab = 0;
-  List<Sessao> _historico = [];
-  @override
-  void initState() { super.initState(); _load(); }
-  Future<void> _load() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString('kairos_hist');
-    if (raw != null) setState(() => _historico = (jsonDecode(raw) as List).map((e) => Sessao.fromJson(e as Map<String, dynamic>)).toList());
-  }
-  Future<void> _save(Sessao s) async {
-    _historico.insert(0, s);
-    if (_historico.length > 200) _historico = _historico.sublist(0, 200);
-    setState(() {});
-    final p = await SharedPreferences.getInstance();
-    await p.setString('kairos_hist', jsonEncode(_historico.map((e) => e.toJson()).toList()));
-  }
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: IndexedStack(index: _tab, children: [TelaCronometro(onDone: _save), TelaHistorico(historico: _historico)]),
-    bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (i) => setState(() => _tab = i),
-      destinations: const [
-        NavigationDestination(icon: Icon(Icons.timer_outlined), selectedIcon: Icon(Icons.timer), label: 'Kairos'),
-        NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Historia'),
-      ]),
-  );
-}
-
-class TelaCronometro extends StatefulWidget {
-  final Future<void> Function(Sessao) onDone;
-  const TelaCronometro({super.key, required this.onDone});
-  @override
-  State<TelaCronometro> createState() => _TelaCronometroState();
-}
-
-class _TelaCronometroState extends State<TelaCronometro> with TickerProviderStateMixin {
-  static const _cats = [
-    {'nome': 'Cuida com Deus', 'icone': Icons.menu_book, 'cor': Color(0xFFB8860B)},
-    {'nome': 'Esporte / Saude', 'icone': Icons.fitness_center, 'cor': Color(0xFF2E7D32)},
-    {'nome': 'Agencia / Negocios', 'icone': Icons.business_center, 'cor': Color(0xFF1565C0)},
-    {'nome': 'Organizacao da Casa', 'icone': Icons.home, 'cor': Color(0xFFE65100)},
-    {'nome': 'Desenvolvimento Pessoal', 'icone': Icons.lightbulb, 'cor': Color(0xFF6A1B9A)},
-    {'nome': 'Lazer Verdadeiro', 'icone': Icons.self_improvement, 'cor': Color(0xFF00695C)},
-  ];
-  static const _foco = 50 * 60;
-  String? _cat; bool _run = false, _pausa = false; int _seg = 0, _ciclos = 0;
-  Timer? _timer; String _frase = '';
-  late AnimationController _pulse;
-  @override
-  void initState() { super.initState(); _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true); }
-  @override
-  void dispose() { _timer?.cancel(); _pulse.dispose(); super.dispose(); }
-
-  void _start(String nome) {
-    if (_run) return;
-    setState(() { _cat = nome; _run = true; _pausa = false; _seg = 0; _ciclos = 0; _frase = ''; });
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      setState(() => _seg++);
-      if (!_pausa && _seg > 0 && _seg % _foco == 0) {
-        setState(() { _pausa = true; _ciclos++; });
-        showDialog(context: context, builder: (_) => AlertDialog(
-          title: const Text('Pausa Merecida'),
-          content: const Text('"A mente que nao descansa torna-se sua propria inimiga." - Seneca\n\n10 minutos de restauracao.'),
-          actions: [TextButton(onPressed: () { Navigator.pop(context); setState(() => _pausa = false); }, child: const Text('Ok, vou respirar'))],
-        ));
-      }
-    });
-  }
-
-  Future<void> _stop() async {
-    _timer?.cancel();
-    final rng = Random(_seg);
-    final lista = rng.nextDouble() < 0.7 && _frases.containsKey(_cat) ? _frases[_cat]! : _frasesNeuro;
-    final frase = lista[rng.nextInt(lista.length)];
-    await widget.onDone(Sessao(categoria: _cat ?? '', duracaoSegundos: _seg, inicio: DateTime.now()));
-    setState(() { _run = false; _pausa = false; _seg = 0; _cat = null; _frase = frase; });
-  }
-
-  String _fmt(int s) => '${(s~/3600).toString().padLeft(2,"0")}:${((s%3600)~/60).toString().padLeft(2,"0")}:${(s%60).toString().padLeft(2,"0")}';
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final cor = _run && _cat != null ? (_cats.firstWhere((c) => c['nome'] == _cat)['cor'] as Color) : Colors.grey;
+    return MaterialApp(
+      title: 'Kairos',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF7C3AED),
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+      ),
+      home: const TelaInicial(),
+    );
+  }
+}
+
+const _bg1 = Color(0xFF0D0D1A);
+const _bg2 = Color(0xFF1A0533);
+const _accent1 = Color(0xFF7C3AED);
+const _accent2 = Color(0xFFC026D3);
+const _gold = Color(0xFFFFD700);
+const _goldLight = Color(0xFFFFE566);
+
+const _bgGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [_bg1, Color(0xFF0F0A2E), _bg2],
+);
+
+const _accentGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [_accent1, _accent2],
+);
+
+const _goldGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [_gold, _goldLight, _gold],
+);
+
+class TelaInicial extends StatefulWidget {
+  const TelaInicial({super.key});
+  @override
+  State<TelaInicial> createState() => _TelaInicialState();
+}
+
+class _TelaInicialState extends State<TelaInicial> with TickerProviderStateMixin {
+  static const int _duracaoTotal = 10 * 60;
+  int _segundosRestantes = _duracaoTotal;
+  bool _rodando = false;
+  Timer? _timer;
+  late AnimationController _pulseController;
+  late AnimationController _glowController;
+  late Animation<double> _pulseAnim;
+  late Animation<double> _glowAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
+    _glowController = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat(reverse: true);
+    _pulseAnim = Tween<double>(begin: 1.0, end: 1.06).animate(CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut));
+    _glowAnim = Tween<double>(begin: 0.4, end: 1.0).animate(CurvedAnimation(parent: _glowController, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pulseController.dispose();
+    _glowController.dispose();
+    super.dispose();
+  }
+
+  void _iniciar() {
+    if (_rodando) return;
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (_) => _DialogoConfirmacao(
+        onConfirmar: () {
+          Navigator.pop(context);
+          setState(() { _rodando = true; _segundosRestantes = _duracaoTotal; });
+          _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+            if (_segundosRestantes <= 0) { _concluir(); } else { setState(() => _segundosRestantes--); }
+          });
+        },
+      ),
+    );
+  }
+
+  void _pausar() { _timer?.cancel(); setState(() => _rodando = false); }
+
+  Future<void> _concluir() async {
+    _timer?.cancel();
+    setState(() { _rodando = false; _segundosRestantes = _duracaoTotal; });
+    final prefs = await SharedPreferences.getInstance();
+    final historico = prefs.getStringList('sessoes') ?? [];
+    historico.add(DateTime.now().toIso8601String());
+    await prefs.setStringList('sessoes', historico);
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (_) => _DialogoConcluido(onFechar: () => Navigator.pop(context)),
+    );
+  }
+
+  String get _tempoFormatado {
+    final min = (_segundosRestantes ~/ 60).toString().padLeft(2, '0');
+    final seg = (_segundosRestantes % 60).toString().padLeft(2, '0');
+    return '$min:$seg';
+  }
+
+  double get _progresso => 1 - (_segundosRestantes / _duracaoTotal);
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Kairos', style: TextStyle(fontStyle: FontStyle.italic, letterSpacing: 2)), centerTitle: true, backgroundColor: Colors.transparent),
-      body: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16,0,16,32), child: Column(children: [
-        AnimatedBuilder(animation: _pulse, builder: (_, child) => Transform.scale(scale: _run ? 1.0 + _pulse.value*0.008 : 1.0, child: child),
-          child: Container(width: double.infinity, padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: cs.surfaceVariant, borderRadius: BorderRadius.circular(28), border: Border.all(color: _run ? cor.withOpacity(0.6) : Colors.transparent, width: 2)),
-            child: Column(children: [
-              Text(_run ? _cat! : 'Escolha uma habilidade', style: TextStyle(fontSize: 16, fontStyle: FontStyle.italic, color: _run ? cor : cs.onSurfaceVariant)),
-              const SizedBox(height: 12),
-              Text(_fmt(_seg), style: const TextStyle(fontSize: 52, fontFamily: 'monospace', letterSpacing: 3)),
-              if (_run) ...[
-                const SizedBox(height: 10),
-                LinearProgressIndicator(value: (_seg % _foco) / _foco, color: cor, backgroundColor: cor.withOpacity(0.15), borderRadius: BorderRadius.circular(8), minHeight: 6),
-                const SizedBox(height: 6),
-                Text(_pausa ? 'Pausa regeneradora' : 'Ciclo ${_ciclos+1} · ${((_foco-_seg%_foco)~/60)}min', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-                const SizedBox(height: 14),
-                FilledButton.icon(onPressed: _stop, icon: const Icon(Icons.stop_rounded), label: const Text('Registrar e Parar'), style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700)),
-              ],
-            ]),
+      backgroundColor: _bg1,
+      body: Container(
+        decoration: const BoxDecoration(gradient: _bgGradient),
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildAppBar(),
+              const Spacer(),
+              _buildQuote(),
+              const SizedBox(height: 48),
+              _buildTimer(),
+              const SizedBox(height: 48),
+              _buildBotoes(),
+              const Spacer(),
+            ],
           ),
         ),
-        if (_frase.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Container(width: double.infinity, padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: const Color(0xFFB8860B).withOpacity(0.08), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFB8860B).withOpacity(0.3))),
-            child: Column(children: [
-              const Text('✦', style: TextStyle(color: Color(0xFFB8860B), fontSize: 18)),
-              const SizedBox(height: 8),
-              Text(_frase, textAlign: TextAlign.center, style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 14, color: Color(0xFF5D4037), height: 1.6)),
-            ]),
+      ),
+    );
+  }
+
+  Widget _buildAppBar() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          ShaderMask(
+            shaderCallback: (b) => _goldGradient.createShader(b),
+            child: const Text('KAIROS', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 8, color: Colors.white)),
+          ),
+          GestureDetector(
+            onTap: () => Navigator.push(context, PageRouteBuilder(
+              pageBuilder: (_, a, __) => const TelaHistorico(),
+              transitionsBuilder: (_, a, __, c) => FadeTransition(opacity: a, child: c),
+            )),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                color: Colors.white.withOpacity(0.08),
+                border: Border.all(color: Colors.white.withOpacity(0.12)),
+              ),
+              child: const Icon(Icons.history_rounded, color: Colors.white70, size: 22),
+            ),
           ),
         ],
-        const SizedBox(height: 24),
-        GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 1.05, crossAxisSpacing: 12, mainAxisSpacing: 12),
-          itemCount: _cats.length,
-          itemBuilder: (_, i) {
-            final cat = _cats[i]; final bool ativo = _cat == cat['nome'] && _run; final Color c = cat['cor'] as Color;
-            return GestureDetector(onTap: () => !_run ? _start(cat['nome'] as String) : null,
-              child: AnimatedContainer(duration: const Duration(milliseconds: 250),
-                decoration: BoxDecoration(color: ativo ? c.withOpacity(0.18) : c.withOpacity(0.07), borderRadius: BorderRadius.circular(20), border: Border.all(color: ativo ? c : c.withOpacity(0.25), width: ativo ? 2.5 : 1)),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(cat['icone'] as IconData, size: 36, color: c),
-                  const SizedBox(height: 8),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(cat['nome'] as String, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: ativo ? c : null))),
-                ]),
+      ),
+    );
+  }
+
+  Widget _buildQuote() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 36),
+      child: Column(
+        children: [
+          ShaderMask(shaderCallback: (b) => _accentGradient.createShader(b), child: const Icon(Icons.format_quote_rounded, size: 32, color: Colors.white)),
+          const SizedBox(height: 12),
+          const Text('"A mente que nao descansa\ntorna-se sua propria inimiga."', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontStyle: FontStyle.italic, color: Colors.white70, height: 1.6, letterSpacing: 0.3)),
+          const SizedBox(height: 8),
+          ShaderMask(shaderCallback: (b) => _goldGradient.createShader(b), child: const Text('- Seneca', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 2, color: Colors.white))),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimer() {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_pulseAnim, _glowAnim]),
+      builder: (_, __) => Transform.scale(
+        scale: _rodando ? _pulseAnim.value : 1.0,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 240, height: 240,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: _accent1.withOpacity(0.3 * _glowAnim.value), blurRadius: 60, spreadRadius: 20),
+                  BoxShadow(color: _accent2.withOpacity(0.2 * _glowAnim.value), blurRadius: 40, spreadRadius: 10),
+                ],
               ),
-            );
-          },
+            ),
+            SizedBox(width: 220, height: 220, child: CustomPaint(painter: _RingPainter(progress: _progresso))),
+            Container(
+              width: 180, height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [const Color(0xFF1E0A3C), _bg1.withOpacity(0.9)]),
+                border: Border.all(color: Colors.white.withOpacity(0.06), width: 1),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ShaderMask(
+                    shaderCallback: (b) => _accentGradient.createShader(b),
+                    child: Text(_tempoFormatado, style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w200, letterSpacing: 4, color: Colors.white)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(_rodando ? 'restaurando...' : 'descanso', style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.4), letterSpacing: 2)),
+                ],
+              ),
+            ),
+          ],
         ),
-      ])),
+      ),
+    );
+  }
+
+  Widget _buildBotoes() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 40),
+      child: !_rodando
+          ? _GradientButton(label: 'Iniciar Descanso', icon: Icons.self_improvement_rounded, onTap: _iniciar)
+          : Row(
+              children: [
+                Expanded(child: _OutlineButton(label: 'Pausar', icon: Icons.pause_rounded, onTap: _pausar)),
+                const SizedBox(width: 16),
+                Expanded(child: _GradientButton(label: 'Concluir', icon: Icons.check_rounded, onTap: _concluir)),
+              ],
+            ),
     );
   }
 }
 
-class TelaHistorico extends StatelessWidget {
-  final List<Sessao> historico;
-  const TelaHistorico({super.key, required this.historico});
-  String _fmt(int s) { final h = s~/3600; final m = (s%3600)~/60; return h==0 ? '${m}min' : '${h}h ${m}min'; }
+class TelaHistorico extends StatefulWidget {
+  const TelaHistorico({super.key});
+  @override
+  State<TelaHistorico> createState() => _TelaHistoricoState();
+}
+
+class _TelaHistoricoState extends State<TelaHistorico> {
+  List<String> _sessoes = [];
+
+  @override
+  void initState() { super.initState(); _carregar(); }
+
+  Future<void> _carregar() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() { _sessoes = (prefs.getStringList('sessoes') ?? []).reversed.toList(); });
+  }
+
+  String _formatar(String iso) {
+    try {
+      final dt = DateTime.parse(iso);
+      final m = ['','jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+      return '${dt.day} ${m[dt.month]} ${dt.year}  -  ${dt.hour.toString().padLeft(2,'0')}:${dt.minute.toString().padLeft(2,'0')}';
+    } catch (_) { return iso; }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final map = <String,int>{};
-    for (final s in historico) map[s.categoria] = (map[s.categoria]??0) + s.duracaoSegundos;
-    final hoje = DateTime.now();
-    final totalHoje = historico.where((s)=>s.inicio.year==hoje.year&&s.inicio.month==hoje.month&&s.inicio.day==hoje.day).fold(0,(a,b)=>a+b.duracaoSegundos);
-    final totalSemana = historico.where((s)=>s.inicio.isAfter(hoje.subtract(const Duration(days:7)))).fold(0,(a,b)=>a+b.duracaoSegundos);
     return Scaffold(
-      appBar: AppBar(title: const Text('Sua Jornada', style: TextStyle(fontStyle: FontStyle.italic)), centerTitle: true, backgroundColor: Colors.transparent),
-      body: historico.isEmpty ? const Center(child: Text('Nenhuma sessao ainda.\nComece agora!', textAlign: TextAlign.center, style: TextStyle(fontStyle: FontStyle.italic, color: Colors.grey)))
-      : ListView(padding: const EdgeInsets.fromLTRB(16,0,16,32), children: [
-          Row(children: [
-            Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: cs.surfaceVariant, borderRadius: BorderRadius.circular(16)), child: Column(children: [const Icon(Icons.today, color: Color(0xFFB8860B)), const SizedBox(height:6), Text(_fmt(totalHoje), style: const TextStyle(fontSize:20,fontWeight:FontWeight.bold)), Text('Hoje', style: TextStyle(fontSize:12,color:cs.onSurfaceVariant))]))),
-            const SizedBox(width:12),
-            Expanded(child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: cs.surfaceVariant, borderRadius: BorderRadius.circular(16)), child: Column(children: [const Icon(Icons.calendar_month, color: Color(0xFFB8860B)), const SizedBox(height:6), Text(_fmt(totalSemana), style: const TextStyle(fontSize:20,fontWeight:FontWeight.bold)), Text('7 dias', style: TextStyle(fontSize:12,color:cs.onSurfaceVariant))]))),
-          ]),
-          const SizedBox(height:20),
-          const Text('Por Categoria', style: TextStyle(fontWeight:FontWeight.bold, fontSize:16)),
-          const SizedBox(height:12),
-          ...map.entries.map((e){
-            final max = map.values.reduce((a,b)=>a>b?a:b);
-            return Padding(padding: const EdgeInsets.only(bottom:10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(e.key,style:const TextStyle(fontSize:13)), Text(_fmt(e.value),style:const TextStyle(fontSize:12,color:Colors.grey))]),
-              const SizedBox(height:4),
-              LinearProgressIndicator(value: max>0?e.value/max:0, color: const Color(0xFFB8860B), backgroundColor: const Color(0xFFB8860B).withOpacity(0.12), borderRadius: BorderRadius.circular(6), minHeight:8),
-            ]));
-          }),
-          const SizedBox(height:24),
-          const Text('Sessoes Recentes', style: TextStyle(fontWeight:FontWeight.bold, fontSize:16)),
-          const SizedBox(height:8),
-          ...historico.take(30).map((s){
-            final dt=s.inicio; final hora='${dt.hour.toString().padLeft(2,"0")}:${dt.minute.toString().padLeft(2,"0")}';
-            return Padding(padding: const EdgeInsets.symmetric(vertical:4), child: Row(children: [
-              const Icon(Icons.check_circle_outline, size:16, color: Color(0xFFB8860B)),
-              const SizedBox(width:8),
-              Expanded(child: Text(s.categoria, style: const TextStyle(fontSize:13))),
-              Text(_fmt(s.duracaoSegundos), style: const TextStyle(fontSize:12,color:Colors.grey)),
-              const SizedBox(width:8),
-              Text(hora, style: TextStyle(fontSize:11,color:cs.onSurfaceVariant)),
-            ]));
-          }),
-        ]),
+      backgroundColor: _bg1,
+      body: Container(
+        decoration: const BoxDecoration(gradient: _bgGradient),
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: Colors.white.withOpacity(0.08), border: Border.all(color: Colors.white.withOpacity(0.12))),
+                        child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white70, size: 18),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    ShaderMask(shaderCallback: (b) => _accentGradient.createShader(b), child: const Text('Historico', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white))),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: _accent1.withOpacity(0.3))),
+                      child: Text('${_sessoes.length} sessoes', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: _sessoes.isEmpty
+                    ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        ShaderMask(shaderCallback: (b) => _accentGradient.createShader(b), child: const Icon(Icons.hourglass_empty_rounded, size: 64, color: Colors.white)),
+                        const SizedBox(height: 16),
+                        const Text('Nenhuma sessao ainda.', style: TextStyle(color: Colors.white54, fontSize: 18, fontWeight: FontWeight.w300)),
+                        const SizedBox(height: 8),
+                        const Text('Comece agora!', style: TextStyle(color: Colors.white30, fontSize: 14)),
+                      ]))
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                        itemCount: _sessoes.length,
+                        itemBuilder: (_, i) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(0.07), Colors.white.withOpacity(0.03)]),
+                              border: Border.all(color: Colors.white.withOpacity(0.1)),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(width: 40, height: 40, decoration: BoxDecoration(shape: BoxShape.circle, gradient: _accentGradient), child: Center(child: Text('${_sessoes.length - i}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)))),
+                                const SizedBox(width: 16),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(_formatar(_sessoes[i]), style: const TextStyle(color: Colors.white70, fontSize: 14, letterSpacing: 0.3)),
+                                  const SizedBox(height: 4),
+                                  const Text('10 min de restauracao', style: TextStyle(color: Colors.white30, fontSize: 12)),
+                                ])),
+                                ShaderMask(shaderCallback: (b) => _goldGradient.createShader(b), child: const Icon(Icons.star_rounded, size: 20, color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
+}
+
+class _DialogoConfirmacao extends StatelessWidget {
+  final VoidCallback onConfirmar;
+  const _DialogoConfirmacao({required this.onConfirmar});
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(28),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1E0A3C), Color(0xFF0D0D1A)]),
+          border: Border.all(color: Colors.white.withOpacity(0.12)),
+          boxShadow: [BoxShadow(color: _accent1.withOpacity(0.4), blurRadius: 40, spreadRadius: -10)],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ShaderMask(shaderCallback: (b) => _accentGradient.createShader(b), child: const Icon(Icons.self_improvement_rounded, size: 48, color: Colors.white)),
+              const SizedBox(height: 20),
+              const Text('Pronto para descansar?', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              Text('"A mente que nao descansa torna-se\nsua propria inimiga."\n\n10 minutos de restauracao.', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14, height: 1.6), textAlign: TextAlign.center),
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  Expanded(child: GestureDetector(onTap: () => Navigator.pop(context), child: Container(padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: Colors.white.withOpacity(0.08), border: Border.all(color: Colors.white.withOpacity(0.15))), child: const Text('Agora nao', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontWeight: FontWeight.w500))))),
+                  const SizedBox(width: 12),
+                  Expanded(child: GestureDetector(onTap: onConfirmar, child: Container(padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: _accentGradient, boxShadow: [BoxShadow(color: _accent1.withOpacity(0.5), blurRadius: 20, offset: const Offset(0, 8))]), child: const Text('Vamos la!', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DialogoConcluido extends StatelessWidget {
+  final VoidCallback onFechar;
+  const _DialogoConcluido({required this.onFechar});
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(28),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1E0A3C), Color(0xFF0D0D1A)]),
+          border: Border.all(color: _gold.withOpacity(0.3)),
+          boxShadow: [BoxShadow(color: _gold.withOpacity(0.2), blurRadius: 40, spreadRadius: -10)],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ShaderMask(shaderCallback: (b) => _goldGradient.createShader(b), child: const Icon(Icons.emoji_events_rounded, size: 56, color: Colors.white)),
+              const SizedBox(height: 20),
+              ShaderMask(shaderCallback: (b) => _goldGradient.createShader(b), child: const Text('Sessao concluida!', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800))),
+              const SizedBox(height: 12),
+              Text('Voce completou 10 minutos de\nrestauracao mental. Parabens!', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14, height: 1.6), textAlign: TextAlign.center),
+              const SizedBox(height: 28),
+              GestureDetector(onTap: onFechar, child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 16), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: _goldGradient, boxShadow: [BoxShadow(color: _gold.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8))]), child: const Text('Excelente!', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF1A0533), fontWeight: FontWeight.w800, fontSize: 16)))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GradientButton extends StatelessWidget {
+  final String label; final IconData icon; final VoidCallback onTap;
+  const _GradientButton({required this.label, required this.icon, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: _accentGradient,
+          boxShadow: [BoxShadow(color: _accent1.withOpacity(0.5), blurRadius: 30, offset: const Offset(0, 10)), BoxShadow(color: _accent2.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 4))],
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, color: Colors.white, size: 22), const SizedBox(width: 10), Text(label, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 0.5))]),
+      ),
+    );
+  }
+}
+
+class _OutlineButton extends StatelessWidget {
+  final String label; final IconData icon; final VoidCallback onTap;
+  const _OutlineButton({required this.label, required this.icon, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: Colors.white.withOpacity(0.06), border: Border.all(color: Colors.white.withOpacity(0.2))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, color: Colors.white70, size: 20), const SizedBox(width: 8), Text(label, style: const TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w600))]),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final double progress;
+  _RingPainter({required this.progress});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 6;
+    const strokeWidth = 8.0;
+    canvas.drawCircle(center, radius, Paint()..color = Colors.white.withOpacity(0.08)..style = PaintingStyle.stroke..strokeWidth = strokeWidth..strokeCap = StrokeCap.round);
+    if (progress > 0) {
+      final rect = Rect.fromCircle(center: center, radius: radius);
+      canvas.drawArc(rect, -pi / 2, 2 * pi * progress, false, Paint()..shader = SweepGradient(startAngle: -pi / 2, endAngle: -pi / 2 + 2 * pi * progress, colors: const [_accent1, _accent2, _goldLight], stops: const [0.0, 0.6, 1.0]).createShader(rect)..style = PaintingStyle.stroke..strokeWidth = strokeWidth..strokeCap = StrokeCap.round);
+      final angle = -pi / 2 + 2 * pi * progress;
+      final dot = Offset(center.dx + radius * cos(angle), center.dy + radius * sin(angle));
+      canvas.drawCircle(dot, 6, Paint()..color = Colors.white..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawCircle(dot, 4, Paint()..color = Colors.white);
+    }
+  }
+  @override
+  bool shouldRepaint(_RingPainter old) => old.progress != progress;
 }
