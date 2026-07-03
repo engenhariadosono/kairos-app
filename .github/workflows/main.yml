@@ -1,0 +1,26 @@
+name: Build Kairos APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.19.6'
+          channel: 'stable'
+      - name: Get source
+        run: |
+          mkdir -p lib
+          curl -L "https://gist.githubusercontent.com/engenhariadosono/70d19c4b2650b13549c6b0f546b8e0e2/raw/main.dart" -o lib/main.dart
+          curl -L "https://gist.githubusercontent.com/engenhariadosono/70d19c4b2650b13549c6b0f546b8e0e2/raw/pubspec.yaml" -o pubspec.yaml
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kairos-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
