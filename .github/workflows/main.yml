@@ -8,15 +8,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.19.6'
           channel: 'stable'
+          cache: true
       - name: Scaffold and build
         run: |
           flutter create --project-name kairos_app --org com.kairos /tmp/kairos_app
-          curl -L "https://gist.githubusercontent.com/engenhariadosono/70d19c4b2650b13549c6b0f546b8e0e2/raw/main.dart" -o /tmp/kairos_app/lib/main.dart
-          curl -L "https://gist.githubusercontent.com/engenhariadosono/70d19c4b2650b13549c6b0f546b8e0e2/raw/pubspec.yaml" -o /tmp/kairos_app/pubspec.yaml
+          curl -fsSL "https://gist.githubusercontent.com/engenhariadosono/70d19c4b2650b13549c6b0f546b8e0e2/raw/477136a1019a98c63c2788c4484743f7770893ab/main.dart" -o /tmp/kairos_app/lib/main.dart
+          curl -fsSL "https://gist.githubusercontent.com/engenhariadosono/70d19c4b2650b13549c6b0f546b8e0e2/raw/477136a1019a98c63c2788c4484743f7770893ab/pubspec.yaml" -o /tmp/kairos_app/pubspec.yaml
           cd /tmp/kairos_app
           flutter pub get
           flutter build apk --release
