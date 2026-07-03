@@ -16,13 +16,13 @@ jobs:
         with:
           channel: 'stable'
           cache: true
-      - name: Scaffold, inject code, and build
+      - name: Scaffold, inject fixed code, and build
         run: |
           flutter create --project-name kairos_app --org com.kairos /tmp/kairos_app
-          curl -fsSL "https://gist.githubusercontent.com/engenhariadosono/70d19c4b2650b13549c6b0f546b8e0e2/raw/477136a1019a98c63c2788c4484743f7770893ab/main.dart" -o /tmp/kairos_app/lib/main.dart
+          cp $GITHUB_WORKSPACE/lib/main.dart /tmp/kairos_app/lib/main.dart
           cd /tmp/kairos_app
           flutter pub add shared_preferences
-          flutter build apk --release --verbose
+          flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: kairos-apk
