@@ -52,6 +52,65 @@ const _goldGradient = LinearGradient(
   colors: [_gold, _goldLight, _gold],
 );
 
+/// Um grão de maná: a partícula que cai lentamente pela tela,
+/// referência ao pão vindo do céu (Êxodo 16).
+class _ManaGrain {
+  final double x;
+  final double size;
+  final double speed;
+  final double phase;
+  final double drift;
+  final double opacity;
+  const _ManaGrain({
+    required this.x,
+    required this.size,
+    required this.speed,
+    required this.phase,
+    required this.drift,
+    required this.opacity,
+  });
+}
+
+List<_ManaGrain> _gerarGraosDeMana(int quantidade) {
+  final rnd = Random(42);
+  return List.generate(quantidade, (_) {
+    return _ManaGrain(
+      x: rnd.nextDouble(),
+      size: 1.6 + rnd.nextDouble() * 2.6,
+      speed: 0.5 + rnd.nextDouble() * 0.7,
+      phase: rnd.nextDouble(),
+      drift: 8 + rnd.nextDouble() * 16,
+      opacity: 0.18 + rnd.nextDouble() * 0.3,
+    );
+  });
+}
+
+class _ManaRainPainter extends CustomPainter {
+  final double progress;
+  final List<_ManaGrain> grains;
+  _ManaRainPainter({required this.progress, required this.grains});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final g in grains) {
+      final t = (progress * g.speed + g.phase) % 1.0;
+      final y = t * (size.height + 60) - 30;
+      final sway = sin(t * 2 * pi + g.phase * 10) * g.drift;
+      final dx = (g.x * size.width + sway).clamp(0.0, size.width);
+      final fadeIn = (t / 0.08).clamp(0.0, 1.0);
+      final fadeOut = ((1 - t) / 0.15).clamp(0.0, 1.0);
+      final fade = min(fadeIn, fadeOut);
+      final paint = Paint()
+        ..color = _goldLight.withOpacity(g.opacity * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2);
+      canvas.drawCircle(Offset(dx, y), g.size, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ManaRainPainter old) => old.progress != progress;
+}
+
 class TelaInicial extends StatefulWidget {
   const TelaInicial({super.key});
   @override
@@ -65,14 +124,17 @@ class _TelaInicialState extends State<TelaInicial> with TickerProviderStateMixin
   Timer? _timer;
   late AnimationController _pulseController;
   late AnimationController _glowController;
+  late AnimationController _manaController;
   late Animation<double> _pulseAnim;
   late Animation<double> _glowAnim;
+  final List<_ManaGrain> _manaGrains = _gerarGraosDeMana(32);
 
   @override
   void initState() {
     super.initState();
     _pulseController = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
     _glowController = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat(reverse: true);
+    _manaController = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
     _pulseAnim = Tween<double>(begin: 1.0, end: 1.06).animate(CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut));
     _glowAnim = Tween<double>(begin: 0.4, end: 1.0).animate(CurvedAnimation(parent: _glowController, curve: Curves.easeInOut));
   }
@@ -82,6 +144,7 @@ class _TelaInicialState extends State<TelaInicial> with TickerProviderStateMixin
     _timer?.cancel();
     _pulseController.dispose();
     _glowController.dispose();
+    _manaController.dispose();
     super.dispose();
   }
 
@@ -133,19 +196,33 @@ class _TelaInicialState extends State<TelaInicial> with TickerProviderStateMixin
       backgroundColor: _bg1,
       body: Container(
         decoration: const BoxDecoration(gradient: _bgGradient),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildAppBar(),
-              const Spacer(),
-              _buildQuote(),
-              const SizedBox(height: 48),
-              _buildTimer(),
-              const SizedBox(height: 48),
-              _buildBotoes(),
-              const Spacer(),
-            ],
-          ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _manaController,
+                  builder: (_, __) => CustomPaint(
+                    painter: _ManaRainPainter(progress: _manaController.value, grains: _manaGrains),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Column(
+                children: [
+                  _buildAppBar(),
+                  const Spacer(),
+                  _buildQuote(),
+                  const SizedBox(height: 48),
+                  _buildTimer(),
+                  const SizedBox(height: 48),
+                  _buildBotoes(),
+                  const Spacer(),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
